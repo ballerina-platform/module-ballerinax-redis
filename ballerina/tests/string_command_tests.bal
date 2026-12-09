@@ -156,7 +156,27 @@ public function testIncrBy() returns error? {
 }
 public function testIncrByFloat() returns error? {
     float result = check redis->incrByFloat("testIncrByKey", 0.2);
-    test:assertEquals(result, 7.200000002980232);
+    test:assertEquals(result, 7.2);
+}
+
+@test:Config {
+    groups: ["standalone", "cluster"]
+}
+public function testIncrByFloatPrecision() returns error? {
+    // The increment must reach the server as a 64-bit value. If it were narrowed to a 32-bit
+    // float, 0.2 would be sent as 0.20000000298023224 and the stored value would not be "0.3".
+    _ = check redis->set("testIncrByFloatPrecisionKey", "0.1");
+    float result = check redis->incrByFloat("testIncrByFloatPrecisionKey", 0.2);
+    test:assertEquals(result, 0.3);
+    string? stored = check redis->get("testIncrByFloatPrecisionKey");
+    test:assertEquals(stored, "0.3");
+
+    _ = check redis->set("testIncrByFloatPrecisionKey", "0");
+    foreach int i in 1 ... 100 {
+        _ = check redis->incrByFloat("testIncrByFloatPrecisionKey", 0.01);
+    }
+    stored = check redis->get("testIncrByFloatPrecisionKey");
+    test:assertEquals(stored, "1");
 }
 
 @test:Config {
