@@ -279,14 +279,15 @@ public class StringCommands {
     }
 
     /**
-     * Increment the integer value of a key by the given amount.
+     * Increment the floating point value of a key by the given amount.
      *
      * @param redisClient Client from the Ballerina redis client
      * @param key         key
-     * @param value       value
+     * @param value       amount to increment by; a Ballerina {@code float} is 64-bit, so this must be a
+     *                    {@code double} to avoid losing precision
      * @return The value of the key after increment
      */
-    public static Object incrByFloat(BObject redisClient, BString key, float value) {
+    public static Object incrByFloat(BObject redisClient, BString key, double value) {
         try {
             RedisStringCommandExecutor executor = getConnection(redisClient).getStringCommandExecutor();
             return executor.incrByFloat(key.getValue(), value);
