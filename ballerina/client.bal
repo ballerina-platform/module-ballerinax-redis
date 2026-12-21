@@ -1333,6 +1333,152 @@ public isolated client class Client {
         'class: "io.ballerina.lib.redis.KeyCommands"
     } external;
 
+    // Stream operations
+
+    # Add an entry to a stream. The stream is created if it does not exist.
+    #
+    # + key - Key of the stream
+    # + fields - Fields of the entry. There must be at least one
+    # + options - ID of the entry and how to trim the stream
+    # + return - ID of the entry
+    @display {label: "Add Stream Entry"}
+    isolated remote function xAdd(@display {label: "Key"} string key,
+                                  @display {label: "Fields"} map<string> fields,
+                                  *StreamAddOptions options)
+                                  returns @display {label: "Entry ID"} string|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Retrieve the number of entries in a stream.
+    #
+    # + key - Key of the stream
+    # + return - Number of entries
+    @display {label: "Get Stream Length"}
+    isolated remote function xLen(@display {label: "Key"} string key)
+                                  returns @display {label: "Number of Entries"} int|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Look up the entries of a stream between two IDs, without consuming them.
+    #
+    # + key - Key of the stream
+    # + startId - First ID, or `-` for the first entry of the stream
+    # + endId - Last ID, or `+` for the last entry of the stream
+    # + count - Maximum number of entries
+    # + return - Entries in the order of their IDs
+    @display {label: "Get Stream Entries"}
+    isolated remote function xRange(@display {label: "Key"} string key,
+                                    @display {label: "Start ID"} string startId = "-",
+                                    @display {label: "End ID"} string endId = "+",
+                                    @display {label: "Count"} int? count = ())
+                                    returns @display {label: "Entries"} StreamEntry[]|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Delete entries from a stream.
+    #
+    # + key - Key of the stream
+    # + ids - IDs of the entries
+    # + return - Number of entries deleted
+    @display {label: "Delete Stream Entries"}
+    isolated remote function xDel(@display {label: "Key"} string key,
+                                  @display {label: "Entry IDs"} string[] ids)
+                                  returns @display {label: "Number of Entries"} int|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Read entries from streams without a consumer group.
+    #
+    # + streams - Key of each stream and the ID to read after: `0` for the first entry, or `$` for the entries added
+    #             from now on
+    # + options - Maximum number of entries, and how long to wait for one
+    # + return - Entries of all the streams, or an empty array if there is none
+    @display {label: "Read Streams"}
+    isolated remote function xRead(@display {label: "Streams"} map<string> streams,
+                                   *StreamReadOptions options)
+                                   returns @display {label: "Entries"} StreamEntry[]|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Read entries from streams as a consumer of a group. The entries stay pending until they are acknowledged with
+    # `xAck`.
+    #
+    # + groupName - Name of the consumer group
+    # + consumerName - Name of the consumer
+    # + streams - Keys of the streams
+    # + options - Which entries to read, and how long to wait for one
+    # + return - Entries of all the streams, or an empty array if there is none
+    @display {label: "Read Streams As Consumer"}
+    isolated remote function xReadGroup(@display {label: "Group Name"} string groupName,
+                                        @display {label: "Consumer Name"} string consumerName,
+                                        @display {label: "Streams"} string[] streams,
+                                        *StreamReadGroupOptions options)
+                                        returns @display {label: "Entries"} StreamEntry[]|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Acknowledge entries that a consumer of a group has handled.
+    #
+    # + key - Key of the stream
+    # + groupName - Name of the consumer group
+    # + ids - IDs of the entries
+    # + return - Number of entries acknowledged, without the ones that were not pending
+    @display {label: "Acknowledge Stream Entries"}
+    isolated remote function xAck(@display {label: "Key"} string key,
+                                  @display {label: "Group Name"} string groupName,
+                                  @display {label: "Entry IDs"} string[] ids)
+                                  returns @display {label: "Number of Entries"} int|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Take over entries that a consumer of a group has read and not acknowledged for some time.
+    #
+    # + key - Key of the stream
+    # + groupName - Name of the consumer group
+    # + consumerName - Name of the consumer that takes the entries over
+    # + minIdleTime - Time in seconds since the entries were last delivered
+    # + startId - ID to start from. Use the `nextId` of the previous call to continue
+    # + count - Maximum number of entries. By default, 100
+    # + return - Entries that were taken over, and the ID to continue from
+    @display {label: "Claim Stream Entries"}
+    isolated remote function xAutoClaim(@display {label: "Key"} string key,
+                                        @display {label: "Group Name"} string groupName,
+                                        @display {label: "Consumer Name"} string consumerName,
+                                        @display {label: "Minimum Idle Time (s)"} decimal minIdleTime,
+                                        @display {label: "Start ID"} string startId = "0-0",
+                                        @display {label: "Count"} int? count = ())
+                                        returns @display {label: "Result"} StreamClaimResult|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Create a consumer group.
+    #
+    # + key - Key of the stream
+    # + groupName - Name of the consumer group
+    # + id - ID after which the group starts to read: `$` for only the entries added from now on, or `0` for all of them
+    # + makeStream - Whether to create the stream if it does not exist
+    # + return - `redis:Error` if an error occurs, for example when the group exists
+    @display {label: "Create Consumer Group"}
+    isolated remote function xGroupCreate(@display {label: "Key"} string key,
+                                          @display {label: "Group Name"} string groupName,
+                                          @display {label: "ID"} string id = "$",
+                                          @display {label: "Create Stream"} boolean makeStream = true)
+                                          returns Error? = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
+    # Delete a consumer group and its pending entries.
+    #
+    # + key - Key of the stream
+    # + groupName - Name of the consumer group
+    # + return - Whether there was such a group
+    @display {label: "Delete Consumer Group"}
+    isolated remote function xGroupDestroy(@display {label: "Key"} string key,
+                                           @display {label: "Group Name"} string groupName)
+                                           returns @display {label: "Result"} boolean|Error = @java:Method {
+        'class: "io.ballerina.lib.redis.StreamCommands"
+    } external;
+
     // Cluster Commands
 
     # Retrieve information and statistics about the cluster observed by the current node.

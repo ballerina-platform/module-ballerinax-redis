@@ -31,6 +31,12 @@ public class Constants {
     // Redis error type name constants
     public static final String REDIS_ERROR_TYPE = "Error";
 
+    // Record type of a stream entry
+    public static final String STREAM_ENTRY = "StreamEntry";
+
+    // Class of the object that acknowledges the entries given to a service
+    public static final String CALLER = "Caller";
+
     // Redis Error message constants
     public static final String MUST_NOT_BE_NULL = "must not be null";
     public static final String KEY_MUST_NOT_BE_NULL = "Key " + MUST_NOT_BE_NULL;

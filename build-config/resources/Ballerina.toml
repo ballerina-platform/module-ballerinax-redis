@@ -1,5 +1,5 @@
 [package]
-distribution = "2201.14.0"
+distribution = "2201.14.2"
 org="ballerinax"
 name = "redis"
 version = "@toml.version@"
@@ -106,3 +106,6 @@ groupId = "org.reactivestreams"
 artifactId = "reactive-streams"
 version = "@reactive-streams.version@"
 path = "./lib/reactive-streams-@reactive-streams.version@.jar"
+
+[build-options]
+observabilityIncluded = true

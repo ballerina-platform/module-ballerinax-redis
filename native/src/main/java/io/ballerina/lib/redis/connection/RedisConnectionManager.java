@@ -28,8 +28,10 @@ import io.ballerina.lib.redis.config.Options;
 import io.ballerina.lib.redis.config.SecureSocket;
 import io.ballerina.lib.redis.config.TrustStore;
 import io.ballerina.lib.redis.exceptions.RedisConnectorException;
+import io.lettuce.core.AbstractRedisClient;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisConnectionStateListener;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.SocketOptions;
 import io.lettuce.core.SslOptions;
@@ -43,6 +45,7 @@ import io.lettuce.core.api.sync.RedisKeyCommands;
 import io.lettuce.core.api.sync.RedisListCommands;
 import io.lettuce.core.api.sync.RedisSetCommands;
 import io.lettuce.core.api.sync.RedisSortedSetCommands;
+import io.lettuce.core.api.sync.RedisStreamCommands;
 import io.lettuce.core.api.sync.RedisStringCommands;
 import io.lettuce.core.cluster.ClusterClientOptions;
 import io.lettuce.core.cluster.RedisClusterClient;
@@ -71,6 +74,8 @@ public class RedisConnectionManager<K, V> {
     private static final Duration POOL_MAX_WAIT = Duration.ofDays(365L * 100);
 
     // Lettuce connection objects
+    private AbstractRedisClient client;
+    private Duration commandTimeout;
     private RedisCommands<K, V> redisCommands;
     private RedisAdvancedClusterCommands<K, V> redisClusterCommands;
     private GenericObjectPool<StatefulConnection<K, V>> objectPool;
@@ -86,6 +91,7 @@ public class RedisConnectionManager<K, V> {
     private RedisSetCommandExecutor setCommandExecutor;
     private RedisListCommandsExecutor listCommandsExecutor;
     private RedisSortedSetCommandExecutor sortedSetCommandExecutor;
+    private RedisStreamCommandExecutor streamCommandExecutor;
 
     public RedisConnectionManager(RedisCodec<K, V> codec) {
         this.codec = codec;
@@ -95,14 +101,16 @@ public class RedisConnectionManager<K, V> {
      * Initializes a Redis client with the provided options.
      *
      * @param connectionConfig Redis connection configurations
+     * @param stateListener    listener notified when a connection to the server is established or lost
      */
-    public void init(ConnectionConfig connectionConfig) throws RedisConnectorException {
+    public void init(ConnectionConfig connectionConfig, RedisConnectionStateListener stateListener)
+            throws RedisConnectorException {
         this.isClusterConnection = connectionConfig.isClusterConnection();
         this.poolingEnabled = connectionConfig.poolingEnabled();
         if (isClusterConnection) {
-            setRedisClusterCommands(connectionConfig);
+            setRedisClusterCommands(connectionConfig, stateListener);
         } else {
-            setRedisStandaloneCommands(connectionConfig);
+            setRedisStandaloneCommands(connectionConfig, stateListener);
         }
 
         // TODO: Add support for executing commands in async mode/ reactive mode?
@@ -157,6 +165,13 @@ public class RedisConnectionManager<K, V> {
         return sortedSetCommandExecutor;
     }
 
+    public RedisStreamCommandExecutor getStreamCommandExecutor() {
+        if (streamCommandExecutor == null) {
+            streamCommandExecutor = new RedisStreamCommandExecutor(this);
+        }
+        return streamCommandExecutor;
+    }
+
     public BaseRedisCommands<K, V> getConnectionCommandConnection() throws RedisConnectorException {
         return isClusterConnection() ? getRedisClusterCommands() : getRedisCommands();
     }
@@ -183,6 +198,38 @@ public class RedisConnectionManager<K, V> {
 
     public RedisKeyCommands<K, V> getKeyCommandConnection() throws RedisConnectorException {
         return isClusterConnection() ? getRedisClusterCommands() : getRedisCommands();
+    }
+
+    public RedisStreamCommands<K, V> getStreamCommandConnection() throws RedisConnectorException {
+        return isClusterConnection() ? getRedisClusterCommands() : getRedisCommands();
+    }
+
+    /**
+     * Opens a connection of its own, for commands that block and would hold back every other command on a shared one.
+     *
+     * @return the stream commands of the new connection
+     */
+    public RedisStreamCommands<K, V> openStreamCommandConnection() {
+        return isClusterConnection ? ((RedisClusterClient) client).connect(codec).sync()
+                : ((RedisClient) client).connect(codec).sync();
+    }
+
+    /**
+     * Returns the time after which a command fails when the server does not reply. Zero means it never does.
+     *
+     * @return the command timeout
+     */
+    public Duration getCommandTimeout() {
+        return commandTimeout;
+    }
+
+    /**
+     * Closes every connection and releases the threads of the client.
+     */
+    public void shutdown() {
+        if (client != null) {
+            client.shutdown();
+        }
     }
 
     /**
@@ -231,17 +278,30 @@ public class RedisConnectionManager<K, V> {
         objectPool.close();
     }
 
-    private void setRedisStandaloneCommands(ConnectionConfig connectionConfig) throws RedisConnectorException {
-        RedisURI redisURI;
+    /**
+     * Returns the URI of the server a configuration points to.
+     *
+     * @param connectionConfig Redis connection configurations
+     * @return the server URI
+     */
+    public static RedisURI resolveUri(ConnectionConfig connectionConfig) throws RedisConnectorException {
         if (connectionConfig instanceof ConnectionURI uriConfig) {
-            redisURI = RedisURI.create(uriConfig.uri());
+            return RedisURI.create(uriConfig.uri());
         } else if (connectionConfig instanceof ConnectionParams connectionParams) {
-            redisURI = constructRedisUri(connectionParams);
+            return constructRedisUri(connectionParams);
         } else {
             throw new RedisConnectorException("Invalid connection configuration provided");
         }
+    }
 
+    private void setRedisStandaloneCommands(ConnectionConfig connectionConfig,
+                                            RedisConnectionStateListener stateListener)
+            throws RedisConnectorException {
+        RedisURI redisURI = resolveUri(connectionConfig);
+        commandTimeout = redisURI.getTimeout();
         RedisClient redisClient = initializeClient(connectionConfig, redisURI);
+        redisClient.addListener(stateListener);
+        client = redisClient;
         if (poolingEnabled) {
             Supplier<StatefulConnection<K, V>> supplier = () -> redisClient.connect(codec);
             objectPool = ConnectionPoolSupport.createGenericObjectPool(supplier, createPoolConfig());
@@ -253,17 +313,14 @@ public class RedisConnectionManager<K, V> {
         }
     }
 
-    private void setRedisClusterCommands(ConnectionConfig connectionConfig) throws RedisConnectorException {
-        RedisURI redisURI;
-        if (connectionConfig instanceof ConnectionURI uriConfig) {
-            redisURI = RedisURI.create(uriConfig.uri());
-        } else if (connectionConfig instanceof ConnectionParams connectionParams) {
-            redisURI = constructRedisUri(connectionParams);
-        } else {
-            throw new RedisConnectorException("Invalid connection configuration provided");
-        }
-
+    private void setRedisClusterCommands(ConnectionConfig connectionConfig,
+                                         RedisConnectionStateListener stateListener)
+            throws RedisConnectorException {
+        RedisURI redisURI = resolveUri(connectionConfig);
+        commandTimeout = redisURI.getTimeout();
         RedisClusterClient redisClusterClient = initializeClusterClient(connectionConfig, redisURI);
+        redisClusterClient.addListener(stateListener);
+        client = redisClusterClient;
         if (poolingEnabled) {
             Supplier<StatefulConnection<K, V>> supplier = () -> redisClusterClient.connect(codec);
             objectPool = ConnectionPoolSupport.createGenericObjectPool(supplier, createPoolConfig());
@@ -280,7 +337,7 @@ public class RedisConnectionManager<K, V> {
         return poolConfig;
     }
 
-    private RedisURI constructRedisUri(ConnectionParams connectionParams) {
+    private static RedisURI constructRedisUri(ConnectionParams connectionParams) {
         Options options = connectionParams.options();
 
         RedisURI.Builder builder = RedisURI.builder()

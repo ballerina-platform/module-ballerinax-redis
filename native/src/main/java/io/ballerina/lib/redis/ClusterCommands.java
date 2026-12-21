@@ -19,6 +19,7 @@
 package io.ballerina.lib.redis;
 
 import io.ballerina.lib.redis.connection.RedisConnectionCommandExecutor;
+import io.ballerina.runtime.api.Environment;
 import io.ballerina.runtime.api.values.BObject;
 
 import static io.ballerina.lib.redis.utils.ConversionUtils.createBError;
@@ -38,13 +39,14 @@ public class ClusterCommands {
      * If the connection is in a non-clustered mode, the API will return a `redis:Error`. Other errors will also be
      * appropriately handled.
      *
+     * @param env         The environment of the call
      * @param redisClient redis client BObject
      * @return a bulk-string-reply as a string array or, a `redis:Error` if the connection is non-clustered or
      * encounters any other exceptions.
      */
-    public static Object clusterInfo(BObject redisClient) {
+    public static Object clusterInfo(Environment env, BObject redisClient) {
         try {
-            RedisConnectionCommandExecutor executor = getConnection(redisClient).getConnectionCommandExecutor();
+            RedisConnectionCommandExecutor executor = getConnection(env, redisClient).getConnectionCommandExecutor();
             return executor.clusterInfo();
         } catch (Throwable e) {
             return createBError(e);

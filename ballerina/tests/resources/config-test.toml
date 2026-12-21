@@ -1,0 +1,7 @@
+# The build copies this file to tests/Config.toml, which bal test reads. To run bal test outside Gradle, copy it by hand
+# or run the tests with Gradle once.
+[ballerina.observe]
+metricsEnabled = true
+metricsReporter = "none"
+tracingEnabled = true
+tracingProvider = "mock"

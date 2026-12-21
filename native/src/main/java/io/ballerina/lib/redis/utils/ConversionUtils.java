@@ -19,19 +19,23 @@
 package io.ballerina.lib.redis.utils;
 
 import io.ballerina.lib.redis.exceptions.RedisConnectorException;
+import io.ballerina.lib.redis.observability.RedisStreamEntry;
 import io.ballerina.runtime.api.creators.ErrorCreator;
 import io.ballerina.runtime.api.creators.TypeCreator;
 import io.ballerina.runtime.api.creators.ValueCreator;
 import io.ballerina.runtime.api.types.PredefinedTypes;
+import io.ballerina.runtime.api.types.Type;
 import io.ballerina.runtime.api.types.UnionType;
 import io.ballerina.runtime.api.utils.StringUtils;
 import io.ballerina.runtime.api.values.BArray;
+import io.ballerina.runtime.api.values.BDecimal;
 import io.ballerina.runtime.api.values.BError;
 import io.ballerina.runtime.api.values.BMap;
 import io.ballerina.runtime.api.values.BString;
 import io.lettuce.core.KeyValue;
 import io.lettuce.core.ScoredValue;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -192,6 +196,50 @@ public class ConversionUtils {
             map.put(entry.getKey().getValue(), entry.getValue().toString());
         }
         return map;
+    }
+
+    /**
+     * Create a Ballerina array of `StreamEntry` records.
+     *
+     * @param entries the entries read from Redis
+     * @return the Ballerina array
+     */
+    public static BArray createStreamEntryArray(List<RedisStreamEntry> entries) {
+        Type entryType = ValueCreator.createRecordValue(ModuleUtils.getModule(), Constants.STREAM_ENTRY).getType();
+        BArray array = ValueCreator.createArrayValue(TypeCreator.createArrayType(entryType));
+        for (RedisStreamEntry entry : entries) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            values.put("stream", StringUtils.fromString(entry.stream()));
+            values.put("id", StringUtils.fromString(entry.id()));
+            values.put("fields", createBStringMap(entry.fields()));
+            if (!entry.traceContext().isEmpty()) {
+                values.put("traceContext", createBStringMap(entry.traceContext()));
+            }
+            array.append(ValueCreator.createRecordValue(ModuleUtils.getModule(), Constants.STREAM_ENTRY, values));
+        }
+        return array;
+    }
+
+    private static BMap<BString, Object> createBStringMap(Map<String, String> map) {
+        BMap<BString, Object> bMap = ValueCreator.createMapValue(
+                TypeCreator.createMapType(PredefinedTypes.TYPE_STRING));
+        map.forEach((key, value) -> bMap.put(StringUtils.fromString(key), StringUtils.fromString(value)));
+        return bMap;
+    }
+
+    /**
+     * Convert a number of seconds to a duration.
+     *
+     * @param seconds the seconds
+     * @return the duration
+     * @throws RedisConnectorException if it is shorter than a millisecond, the smallest time Redis knows
+     */
+    public static Duration toDuration(BDecimal seconds) throws RedisConnectorException {
+        long millis = seconds.decimalValue().movePointRight(3).longValue();
+        if (millis <= 0) {
+            throw new RedisConnectorException("A time must be at least 0.001 seconds, but found " + seconds);
+        }
+        return Duration.ofMillis(millis);
     }
 
     /**

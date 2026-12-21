@@ -59,6 +59,12 @@ ballerina {
     platform = 'java25'
 }
 
+// The mock tracer cannot return spans in a native image, so the tests that read spans do not run on GraalVM
+if (project.hasProperty('balGraalVMTest')) {
+    def disabledGroups = [project.findProperty('disable'), 'observability-spans'].findAll { it }.join(',')
+    project.ext.set('disable', disabledGroups)
+}
+
 configurations {
     externalJars {
         // Needed to pick the JRE variant of dependencies that publish Gradle module metadata (e.g. Guava 33+)
@@ -114,6 +120,15 @@ task commitTomlFiles {
     }
 }
 
+tasks.register('copyTestConfig') {
+    description = 'Copies the test configuration to tests/Config.toml, from which bal test reads it.'
+    def source = file("${project.projectDir}/tests/resources/config-test.toml")
+    def target = file("${project.projectDir}/tests/Config.toml")
+    inputs.file(source)
+    outputs.file(target)
+    doLast { target.text = source.text }
+}
+
 task startRedisServer() {
     def execHelper = project.objects.newInstance(BallerinaExecHelper)
     gradle.taskGraph.whenReady { graph ->
@@ -165,7 +180,10 @@ build {
     finalizedBy stopRedisServer
 }
 
+build.mustRunAfter copyTestConfig
+
 test {
+    dependsOn copyTestConfig
     dependsOn ":${project.packageName}-native:build"
     dependsOn startRedisServer
     finalizedBy stopRedisServer
@@ -173,6 +191,7 @@ test {
 
 clean {
     delete 'build'
+    delete 'tests/Config.toml'
 }
 
 publishToMavenLocal.dependsOn build

@@ -21,6 +21,8 @@ import io.ballerina.lib.redis.config.ConfigMapper;
 import io.ballerina.lib.redis.config.ConnectionConfig;
 import io.ballerina.lib.redis.connection.RedisConnectionManager;
 import io.ballerina.lib.redis.exceptions.RedisConnectorException;
+import io.ballerina.lib.redis.observability.RedisEventObserver;
+import io.ballerina.runtime.api.Environment;
 import io.ballerina.runtime.api.values.BMap;
 import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.runtime.api.values.BString;
@@ -46,14 +48,20 @@ public class RedisUtils {
      */
     @SuppressWarnings("unused")
     public static Object initClient(BObject client, BMap<BString, Object> config) {
+        RedisEventObserver observer = null;
         try {
             ConnectionConfig connectionConfig = ConfigMapper.from(config);
             RedisCodec<?, ?> codec = retrieveRedisCodec(STRING_CODEC);
             RedisConnectionManager<?, ?> connectionManager = new RedisConnectionManager<>(codec);
-            connectionManager.init(connectionConfig);
+            observer = RedisEventObserver.forClient(RedisConnectionManager.resolveUri(connectionConfig));
+            connectionManager.init(connectionConfig, observer);
+            client.addNativeData(RedisEventObserver.NATIVE_DATA_KEY, observer);
             client.addNativeData(CONN_OBJ, connectionManager);
             return null;
         } catch (Throwable e) {
+            if (observer != null) {
+                observer.closed();
+            }
             String errMsg = "Error while initializing the redis client: " + e.getMessage();
             return createBError(new RedisConnectorException(errMsg, e.getCause()));
         }
@@ -81,5 +89,18 @@ public class RedisUtils {
     @SuppressWarnings("unchecked")
     public static <K, V> RedisConnectionManager<K, V> getConnection(BObject redisClient) {
         return (RedisConnectionManager<K, V>) redisClient.getNativeData(CONN_OBJ);
+    }
+
+    /**
+     * Retrieve the connection manager for a remote call of the client, and add the identity tags of the connector to
+     * what the runtime records about the call.
+     *
+     * @param env         The environment of the call
+     * @param redisClient Client from the Ballerina redis client
+     * @return RedisConnectionManager
+     */
+    public static <K, V> RedisConnectionManager<K, V> getConnection(Environment env, BObject redisClient) {
+        RedisEventObserver.of(redisClient).tagRuntimeCall(env, null);
+        return getConnection(redisClient);
     }
 }

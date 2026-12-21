@@ -1,8 +1,8 @@
 [package]
-distribution = "2201.14.0"
+distribution = "2201.14.2"
 org="ballerinax"
 name = "redis"
-version = "3.5.1"
+version = "3.6.0"
 authors = ["Ballerina"]
 keywords = ["IT Operations/Database", "Cost/Freemium", "Vendor/Redis", "Area/Database", "Type/Connector"]
 icon = "icon.png"
@@ -16,8 +16,8 @@ graalvmCompatible = true
 groupId = "io.ballerina.lib"
 artifactId = "redis-native"
 module = "redis-native"
-version="3.5.1"
-path = "../native/build/libs/redis-native-3.5.1.jar"
+version="3.6.0-SNAPSHOT"
+path = "../native/build/libs/redis-native-3.6.0-SNAPSHOT.jar"
 
 [[platform.java25.dependency]]
 groupId = "io.lettuce"
@@ -106,3 +106,6 @@ groupId = "org.reactivestreams"
 artifactId = "reactive-streams"
 version = "1.0.4"
 path = "./lib/reactive-streams-1.0.4.jar"
+
+[build-options]
+observabilityIncluded = true

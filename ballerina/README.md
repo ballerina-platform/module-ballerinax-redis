@@ -94,6 +94,26 @@ check redis->set("key", "value");
 string value = check redis->get("key");
 ```
 
+#### Add an entry to a stream and handle it
+
+```ballerina
+string id = check redis->xAdd("orders", {"item": "book", "quantity": "1"});
+```
+
+```ballerina
+listener redis:Listener orderListener = check new (
+    streams = "orders",
+    groupName = "billing",
+    consumerName = "billing-1"
+);
+
+service redis:Service on orderListener {
+    remote function onStreamEntries(redis:StreamEntry[] entries) returns error? {
+        // The entries are acknowledged when this returns without an error
+    }
+}
+```
+
 ### Step 4: Run the Ballerina application
 
 Save the changes and run the Ballerina application using the following command.

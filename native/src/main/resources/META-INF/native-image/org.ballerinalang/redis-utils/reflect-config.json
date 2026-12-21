@@ -1740,6 +1740,13 @@
         ]
       },
       {
+        "name": "xautoclaim",
+        "parameterTypes": [
+          "java.lang.Object",
+          "io.lettuce.core.XAutoClaimArgs"
+        ]
+      },
+      {
         "name": "xclaim",
         "parameterTypes": [
           "java.lang.Object",
@@ -1769,6 +1776,14 @@
         "parameterTypes": [
           "io.lettuce.core.XReadArgs$StreamOffset",
           "java.lang.Object"
+        ]
+      },
+      {
+        "name": "xgroupCreate",
+        "parameterTypes": [
+          "io.lettuce.core.XReadArgs$StreamOffset",
+          "java.lang.Object",
+          "io.lettuce.core.XGroupCreateArgs"
         ]
       },
       {
@@ -3367,7 +3382,83 @@
   },
   {
     "name": "io.lettuce.core.api.sync.RedisStreamCommands",
-    "queryAllDeclaredMethods": true
+    "queryAllDeclaredMethods": true,
+    "methods": [
+      {
+        "name": "xack",
+        "parameterTypes": [
+          "java.lang.Object",
+          "java.lang.Object",
+          "java.lang.String[]"
+        ]
+      },
+      {
+        "name": "xadd",
+        "parameterTypes": [
+          "java.lang.Object",
+          "io.lettuce.core.XAddArgs",
+          "java.util.Map"
+        ]
+      },
+      {
+        "name": "xautoclaim",
+        "parameterTypes": [
+          "java.lang.Object",
+          "io.lettuce.core.XAutoClaimArgs"
+        ]
+      },
+      {
+        "name": "xdel",
+        "parameterTypes": [
+          "java.lang.Object",
+          "java.lang.String[]"
+        ]
+      },
+      {
+        "name": "xgroupCreate",
+        "parameterTypes": [
+          "io.lettuce.core.XReadArgs$StreamOffset",
+          "java.lang.Object",
+          "io.lettuce.core.XGroupCreateArgs"
+        ]
+      },
+      {
+        "name": "xgroupDestroy",
+        "parameterTypes": [
+          "java.lang.Object",
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "xlen",
+        "parameterTypes": [
+          "java.lang.Object"
+        ]
+      },
+      {
+        "name": "xrange",
+        "parameterTypes": [
+          "java.lang.Object",
+          "io.lettuce.core.Range",
+          "io.lettuce.core.Limit"
+        ]
+      },
+      {
+        "name": "xread",
+        "parameterTypes": [
+          "io.lettuce.core.XReadArgs",
+          "io.lettuce.core.XReadArgs$StreamOffset[]"
+        ]
+      },
+      {
+        "name": "xreadgroup",
+        "parameterTypes": [
+          "io.lettuce.core.Consumer",
+          "io.lettuce.core.XReadArgs",
+          "io.lettuce.core.XReadArgs$StreamOffset[]"
+        ]
+      }
+    ]
   },
   {
     "name": "io.lettuce.core.api.sync.RedisStringCommands",

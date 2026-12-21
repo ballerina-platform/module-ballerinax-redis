@@ -19,6 +19,8 @@
 package io.ballerina.lib.redis;
 
 import io.ballerina.lib.redis.connection.RedisConnectionCommandExecutor;
+import io.ballerina.lib.redis.observability.RedisEventObserver;
+import io.ballerina.runtime.api.Environment;
 import io.ballerina.runtime.api.utils.StringUtils;
 import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.runtime.api.values.BString;
@@ -37,13 +39,14 @@ public class ConnectionCommands {
     /**
      * Authenticate to the server.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from the Ballerina redis client
      * @param password    The password
      * @return A string with the value `OK` if the operation was successful
      */
-    public static Object auth(BObject redisClient, BString password) {
+    public static Object auth(Environment env, BObject redisClient, BString password) {
         try {
-            RedisConnectionCommandExecutor executor = getConnection(redisClient).getConnectionCommandExecutor();
+            RedisConnectionCommandExecutor executor = getConnection(env, redisClient).getConnectionCommandExecutor();
             String response = executor.auth(password.getValue());
             return StringUtils.fromString(response);
         } catch (Throwable e) {
@@ -54,11 +57,12 @@ public class ConnectionCommands {
     /**
      * Ping the redis database server.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from the Ballerina redis client
      */
-    public static Object ping(BObject redisClient) {
+    public static Object ping(Environment env, BObject redisClient) {
         try {
-            RedisConnectionCommandExecutor executor = getConnection(redisClient).getConnectionCommandExecutor();
+            RedisConnectionCommandExecutor executor = getConnection(env, redisClient).getConnectionCommandExecutor();
             String response = executor.ping();
             return StringUtils.fromString(response);
         } catch (Throwable e) {
@@ -69,12 +73,13 @@ public class ConnectionCommands {
     /**
      * Remove all keys from all databases.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from the Ballerina redis client
      * @return A string with the value `OK` if the operation was successful
      */
-    public static Object flushAll(BObject redisClient) {
+    public static Object flushAll(Environment env, BObject redisClient) {
         try {
-            RedisConnectionCommandExecutor executor = getConnection(redisClient).getConnectionCommandExecutor();
+            RedisConnectionCommandExecutor executor = getConnection(env, redisClient).getConnectionCommandExecutor();
             String response = executor.flushAll();
             return StringUtils.fromString(response);
         } catch (Throwable e) {
@@ -85,12 +90,13 @@ public class ConnectionCommands {
     /**
      * Remove all keys from the currently selected database.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from the Ballerina redis client
      * @return A string with the value `OK` if the operation was successful
      */
-    public static Object flushDb(BObject redisClient) {
+    public static Object flushDb(Environment env, BObject redisClient) {
         try {
-            RedisConnectionCommandExecutor executor = getConnection(redisClient).getConnectionCommandExecutor();
+            RedisConnectionCommandExecutor executor = getConnection(env, redisClient).getConnectionCommandExecutor();
             String response = executor.flushDb();
             return StringUtils.fromString(response);
         } catch (Throwable e) {
@@ -101,13 +107,14 @@ public class ConnectionCommands {
     /**
      * Echo the given string.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from the Ballerina redis client
      * @param message     The message to be echo-ed
      * @return The message itself if the operation was successful
      */
-    public static Object echo(BObject redisClient, BString message) {
+    public static Object echo(Environment env, BObject redisClient, BString message) {
         try {
-            RedisConnectionCommandExecutor executor = getConnection(redisClient).getConnectionCommandExecutor();
+            RedisConnectionCommandExecutor executor = getConnection(env, redisClient).getConnectionCommandExecutor();
             String response = executor.echo(message.getValue());
             return StringUtils.fromString(response);
         } catch (Throwable e) {
@@ -127,6 +134,8 @@ public class ConnectionCommands {
             return null;
         } catch (Throwable e) {
             return createBError(e);
+        } finally {
+            RedisEventObserver.of(redisClient).closed();
         }
     }
 
@@ -136,13 +145,14 @@ public class ConnectionCommands {
      * If the connection is in a non-clustered mode, the API will return a `redis:Error`. Other errors will also be
      * appropriately handled.
      *
+     * @param env         The environment of the call
      * @param redisClient redis client BObject
      * @return a bulk-string-reply as a string array or, a `redis:Error` if the connection is non-clustered or
      * encounters any other exceptions.
      */
-    public static Object clusterInfo(BObject redisClient) {
+    public static Object clusterInfo(Environment env, BObject redisClient) {
         try {
-            RedisConnectionCommandExecutor executor = getConnection(redisClient).getConnectionCommandExecutor();
+            RedisConnectionCommandExecutor executor = getConnection(env, redisClient).getConnectionCommandExecutor();
             return executor.clusterInfo();
         } catch (Throwable e) {
             return createBError(e);

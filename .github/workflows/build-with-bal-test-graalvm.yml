@@ -76,7 +76,9 @@ jobs:
       - name: Test with GraalVM
         run: |
           cd ballerina
-          bal test --graalvm
+          cp tests/resources/config-test.toml tests/Config.toml
+          # The mock tracer cannot return spans in a native image
+          bal test --graalvm --disable-groups observability-spans
 
       - name: Stop Redis Server
         run: |

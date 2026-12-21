@@ -19,6 +19,7 @@
 package io.ballerina.lib.redis;
 
 import io.ballerina.lib.redis.connection.RedisListCommandsExecutor;
+import io.ballerina.runtime.api.Environment;
 import io.ballerina.runtime.api.utils.StringUtils;
 import io.ballerina.runtime.api.values.BArray;
 import io.ballerina.runtime.api.values.BObject;
@@ -39,14 +40,15 @@ public class ListCommands {
     /**
      * Prepend one or multiple values to a list, only if the list exists.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key
      * @param values      The values to be prepended
      * @return The length of the list after the push operation(s)
      */
-    public static Object lPushX(BObject redisClient, BString redisKey, BArray values) {
+    public static Object lPushX(Environment env, BObject redisClient, BString redisKey, BArray values) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.lPushX(redisKey.getValue(), createStringArrayFromBArray(values));
         } catch (Throwable e) {
             return createBError(e);
@@ -56,6 +58,7 @@ public class ListCommands {
     /**
      * Remove and get the first element in a list, or block until one is available.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param timeOut     The timeout in seconds
      * @param keys        The keys
@@ -63,9 +66,9 @@ public class ListCommands {
      * being  the name of the key where an element was popped and the second element  being the value of the popped
      * element, or `error` if an error occurs
      */
-    public static Object bLPop(BObject redisClient, int timeOut, BArray keys) {
+    public static Object bLPop(Environment env, BObject redisClient, int timeOut, BArray keys) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.bLPop(timeOut, createStringArrayFromBArray(keys));
         } catch (Throwable e) {
             return createBError(e);
@@ -75,6 +78,7 @@ public class ListCommands {
     /**
      * Remove and get the last element in a list, or block until one is available.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param timeOut     The timeout in seconds
      * @param keys        The keys
@@ -82,9 +86,9 @@ public class ListCommands {
      * being  the name of the key where an element was popped and the second element being the value of the popped
      * element, or `error` if an error occurs
      */
-    public static Object bRPop(BObject redisClient, int timeOut, BArray keys) {
+    public static Object bRPop(Environment env, BObject redisClient, int timeOut, BArray keys) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.bRPop(timeOut, createStringArrayFromBArray(keys));
         } catch (Throwable e) {
             return createBError(e);
@@ -94,14 +98,15 @@ public class ListCommands {
     /**
      * Prepend one or multiple values to a list.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key
      * @param values      The values to be prepended
      * @return The length of the list after the push operation(s)
      */
-    public static Object lPush(BObject redisClient, BString redisKey, BArray values) {
+    public static Object lPush(Environment env, BObject redisClient, BString redisKey, BArray values) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.lPush(redisKey.getValue(), createStringArrayFromBArray(values));
         } catch (Throwable e) {
             return createBError(e);
@@ -111,13 +116,14 @@ public class ListCommands {
     /**
      * Remove and get the first element in a list.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key
      * @return The value of the first element, or nil when key does not exist
      */
-    public static Object lPop(BObject redisClient, BString redisKey) {
+    public static Object lPop(Environment env, BObject redisClient, BString redisKey) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return StringUtils.fromString(executor.lPop(redisKey.getValue()));
         } catch (Throwable e) {
             return createBError(e);
@@ -127,14 +133,15 @@ public class ListCommands {
     /**
      * Get an element from a list by its index.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key
      * @param index       The index from which the element should be retrieved
      * @return The value at the given index
      */
-    public static Object lIndex(BObject redisClient, BString redisKey, int index) {
+    public static Object lIndex(Environment env, BObject redisClient, BString redisKey, int index) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return StringUtils.fromString(executor.lIndex(redisKey.getValue(), index));
         } catch (Throwable e) {
             return createBError(e);
@@ -144,6 +151,7 @@ public class ListCommands {
     /**
      * Insert an element before or after another element in a list.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param key         The key
      * @param before      boolean value representing Whether element should be inserted before or after
@@ -152,10 +160,10 @@ public class ListCommands {
      * @param value       The value
      * @return The length of the list after the insert operation, or -1 when the value pivot not found
      */
-    public static Object lInsert(BObject redisClient, BString key, boolean before, BString pivot,
+    public static Object lInsert(Environment env, BObject redisClient, BString key, boolean before, BString pivot,
                                  BString value) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.lInsert(key.getValue(), before, pivot.getValue(), value.getValue());
         } catch (Throwable e) {
             return createBError(e);
@@ -165,13 +173,14 @@ public class ListCommands {
     /**
      * Get the length of a list.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key
      * @return The length of the list at key
      */
-    public static Object lLen(BObject redisClient, BString redisKey) {
+    public static Object lLen(Environment env, BObject redisClient, BString redisKey) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.lLen(redisKey.getValue());
         } catch (Throwable e) {
             return createBError(e);
@@ -181,15 +190,16 @@ public class ListCommands {
     /**
      * Get a range of elements from a list.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key
      * @param startPos    The beginning index of the range
      * @param stopPos     The last index of the range
      * @return Array of elements in the specified range
      */
-    public static Object lRange(BObject redisClient, BString redisKey, int startPos, int stopPos) {
+    public static Object lRange(Environment env, BObject redisClient, BString redisKey, int startPos, int stopPos) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.lRange(redisKey.getValue(), startPos, stopPos);
         } catch (Throwable e) {
             return createBError(e);
@@ -199,15 +209,16 @@ public class ListCommands {
     /**
      * Remove elements from a list.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key
      * @param count       The number of elements to be removed
      * @param value       The value which the elements to be removed should be equal to
      * @return Number of elements removed
      */
-    public static Object lRem(BObject redisClient, BString redisKey, int count, BString value) {
+    public static Object lRem(Environment env, BObject redisClient, BString redisKey, int count, BString value) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.lRem(redisKey.getValue(), count, value.getValue());
         } catch (Throwable e) {
             return createBError(e);
@@ -217,15 +228,16 @@ public class ListCommands {
     /**
      * Set the value of an element in a list by its index.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key of the list
      * @param index       The index of the element of which the value needs to be set
      * @param value       The value to be set
      * @return A string with the value `OK` if the operation was successful
      */
-    public static Object lSet(BObject redisClient, BString redisKey, int index, BString value) {
+    public static Object lSet(Environment env, BObject redisClient, BString redisKey, int index, BString value) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return StringUtils.fromString(executor.lSet(redisKey.getValue(), index, value.toString()));
         } catch (Throwable e) {
             return createBError(e);
@@ -235,15 +247,16 @@ public class ListCommands {
     /**
      * Trim a list to the specified range.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key of the list
      * @param startPos    The starting index of the range
      * @param stopPos     The end index of the range
      * @return A string with the value `OK` if the operation was successful
      */
-    public static Object lTrim(BObject redisClient, BString redisKey, int startPos, int stopPos) {
+    public static Object lTrim(Environment env, BObject redisClient, BString redisKey, int startPos, int stopPos) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return StringUtils.fromString(executor.lTrim(redisKey.getValue(), startPos, stopPos));
         } catch (Throwable e) {
             return createBError(e);
@@ -253,13 +266,14 @@ public class ListCommands {
     /**
      * Remove and get the last element in a list.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param redisKey    The key of the list
      * @return The value of the last element, or `nil` when key does not exist
      */
-    public static Object rPop(BObject redisClient, BString redisKey) {
+    public static Object rPop(Environment env, BObject redisClient, BString redisKey) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return StringUtils.fromString(executor.rPop(redisKey.getValue()));
         } catch (Throwable e) {
             return createBError(e);
@@ -269,14 +283,15 @@ public class ListCommands {
     /**
      * Remove the last element in a list, append it to another list and return it.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param src         The source key
      * @param destination The destination key
      * @return The element being popped and pushed
      */
-    public static Object rPopLPush(BObject redisClient, BString src, BString destination) {
+    public static Object rPopLPush(Environment env, BObject redisClient, BString src, BString destination) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return StringUtils.fromString(executor.rPopLPush(src.getValue(), destination.getValue()));
         } catch (Throwable e) {
             return createBError(e);
@@ -286,14 +301,15 @@ public class ListCommands {
     /**
      * Append one or multiple values to a list.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param key         The key of the list
      * @param values      Array of values to be appended
      * @return The length of the list after the push operation
      */
-    public static Object rPush(BObject redisClient, BString key, BArray values) {
+    public static Object rPush(Environment env, BObject redisClient, BString key, BArray values) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.rPush(key.getValue(), createStringArrayFromBArray(values));
         } catch (Throwable e) {
             return createBError(e);
@@ -303,14 +319,15 @@ public class ListCommands {
     /**
      * Append one or multiple values to a list, only if the list exists.
      *
+     * @param env         The environment of the call
      * @param redisClient Client from thr Ballerina redis client
      * @param key         The key of the list
      * @param values      Array of values to be appended
      * @return The length of the list after the push operation
      */
-    public static Object rPushX(BObject redisClient, BString key, BArray values) {
+    public static Object rPushX(Environment env, BObject redisClient, BString key, BArray values) {
         try {
-            RedisListCommandsExecutor executor = getConnection(redisClient).getListCommandExecutor();
+            RedisListCommandsExecutor executor = getConnection(env, redisClient).getListCommandExecutor();
             return executor.rPush(key.getValue(), createStringArrayFromBArray(values));
         } catch (Throwable e) {
             return createBError(e);

@@ -21,4 +21,5 @@ module io.ballerina.lib.redis {
     requires io.ballerina.lang;
     requires lettuce.core;
     requires org.apache.commons.pool2;
+    requires org.slf4j;
 }

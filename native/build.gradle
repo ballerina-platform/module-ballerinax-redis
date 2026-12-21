@@ -39,6 +39,13 @@ dependencies {
 
     implementation group: 'io.lettuce', name: 'lettuce-core', version: "${lettuceCoreVersion}"
     implementation group: 'org.apache.commons', name: 'commons-pool2', version: "${commonsPool2Version}"
+    // Both are provided by the Ballerina runtime
+    compileOnly group: 'org.slf4j', name: 'slf4j-api', version: "${slf4jVersion}"
+    compileOnly group: 'io.opentelemetry', name: 'opentelemetry-api', version: "${openTelemetryVersion}"
+
+    testImplementation group: 'org.testng', name: 'testng', version: "${testngVersion}"
+    testImplementation group: 'io.opentelemetry', name: 'opentelemetry-api', version: "${openTelemetryVersion}"
+    testRuntimeOnly group: 'org.slf4j', name: 'slf4j-jdk14', version: "${slf4jVersion}"
 }
 
 tasks.withType(JavaCompile) {
@@ -46,6 +53,8 @@ tasks.withType(JavaCompile) {
 }
 
 test {
+    useTestNG()
+    finalizedBy jacocoTestReport
     testLogging {
         showStackTraces = true
         showStandardStreams = true
@@ -56,6 +65,13 @@ test {
         enabled = true
         destinationFile = layout.buildDirectory.file("coverage-reports/jacoco.exec").get().asFile
         includeNoLocationClasses = true
+    }
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
     }
 }
 
@@ -92,6 +108,7 @@ checkstyle {
 }
 
 checkstyleMain.dependsOn ':checkstyle:downloadCheckstyleRuleFiles'
+checkstyleTest.dependsOn ':checkstyle:downloadCheckstyleRuleFiles'
 
 tasks.withType(Checkstyle) {
     exclude '**/module-info.java'

@@ -47,6 +47,14 @@ specification is considered a bug.
       * 2.7.5. [Sorted Set Operations](#275-sorted-set-operations)  
       * 2.7.6. [String Operations](#276-string-operations)  
       * 2.7.7. [Cluster Operations](#277-cluster-operations)
+      * 2.7.8. [Stream Operations](#278-stream-operations)
+3. [Listener](#3-listener)
+    * 3.1. [Configurations](#31-configurations)
+    * 3.2. [Service](#32-service)
+    * 3.3. [Delivery](#33-delivery)
+4. [Observability](#4-observability)
+    * 4.1. [Tracing](#41-tracing)
+    * 4.2. [Metrics](#42-metrics)
 
 # 1. Overview
 
@@ -391,3 +399,121 @@ The Redis library supports cluster specific operations for Redis cluster operati
 Ballerina Redis connector supports the following cluster operations:
 
 - `clusterInfo`: Retrieve information and statistics about the Redis Cluster observed by the current node.
+
+### 2.7.8. Stream Operations
+
+Stream operations add entries to Redis streams and read them, with or without a consumer group.
+
+Ballerina Redis connector supports the following stream operations:
+
+- `xAck`: Acknowledge entries that a consumer of a group has handled.
+- `xAdd`: Add an entry to a stream.
+- `xAutoClaim`: Take over entries that a consumer of a group has not acknowledged for some time.
+- `xDel`: Delete entries from a stream.
+- `xGroupCreate`: Create a consumer group.
+- `xGroupDestroy`: Delete a consumer group and its pending entries.
+- `xLen`: Get the number of entries in a stream.
+- `xRange`: Get the entries of a stream between two IDs, without consuming them.
+- `xRead`: Read entries from streams without a consumer group.
+- `xReadGroup`: Read entries from streams as a consumer of a group.
+
+An entry is represented by the `redis:StreamEntry` record.
+
+```ballerina
+public type StreamEntry record {|
+    string 'stream;
+    string id;
+    map<string> fields;
+    map<string> traceContext?;
+|};
+```
+
+A read with a `blockTime` waits for an entry when there is none. The time must be shorter than the connection timeout. A
+client without connection pooling runs no other command while it waits.
+
+# 3. Listener
+
+The `redis:Listener` reads one or more Redis streams as a consumer of a group, and gives the entries to a service.
+
+## 3.1. Configurations
+
+In addition to `connection`, `isClusterConnection`, and `secureSocket`, which are the same as those of the client, the
+`redis:ListenerConfig` record has the following fields:
+
+- `streams`: Key or keys of the streams to read. Each stream is read on its own connection.
+- `groupName`: Name of the consumer group. The listener creates the group on the streams that do not have it.
+- `consumerName`: Name of this consumer. It must be unique in the group, and stay the same across restarts for the
+  listener to get back the entries it had not acknowledged.
+- `groupStartId`: ID after which a group created by the listener starts to read. The default is `$`, which means only the
+  entries added from then on.
+- `batchSize`: Maximum number of entries given to the service at a time. The default is 10.
+- `pollingTimeout`: Time in seconds a read waits for new entries. The default is 1.
+- `autoAck`: Whether to acknowledge the entries when the service has handled them without an error. The default is `true`.
+- `claimMinIdleTime`: Takes over the entries of any consumer of the group that have been pending for this time in
+  seconds. By default, nothing is taken over.
+
+## 3.2. Service
+
+```ballerina
+listener redis:Listener orderListener = check new (
+    streams = "orders",
+    groupName = "billing",
+    consumerName = "billing-1",
+    autoAck = false
+);
+
+service redis:Service on orderListener {
+
+    remote function onStreamEntries(redis:StreamEntry[] entries, redis:Caller caller) returns error? {
+        // Handle the entries
+        _ = check caller->ack();
+    }
+
+    remote function onError(redis:Error err) returns error? {
+        // Handle the error
+    }
+}
+```
+
+- `onStreamEntries` is required. The `redis:Caller` parameter is optional. The entries of one call come from one stream,
+  and a stream has at most one call running at a time.
+- `onError` is optional. It is called when reading, handling, or acknowledging entries fails. Without it, the error is
+  printed.
+
+## 3.3. Delivery
+
+Entries are delivered at least once. When the service returns an error, or the listener stops before an entry is
+acknowledged, the entry stays pending in Redis. It is delivered again when:
+
+- a listener with the same group and consumer name starts, or
+- a listener with `claimMinIdleTime` takes it over.
+
+An entry that always fails is therefore delivered again and again while `claimMinIdleTime` is set. A service that wants
+to give up on it must acknowledge it.
+
+# 4. Observability
+
+Tracing and metrics are recorded when they are enabled in the Ballerina runtime. Links between spans need Ballerina
+2201.14.2 or later.
+
+## 4.1. Tracing
+
+- `xAdd` stores the W3C trace context of its span in the entry, as the fields `traceparent` and `tracestate`. A
+  `traceparent` that the application sets is kept. Consumers that are not written with this connector see these fields.
+- An entry that is read has the trace context in `traceContext`, and not in `fields`.
+- A call to `onStreamEntries` with one entry continues the trace of the producer. A call with several entries links to the
+  trace of each producer, and so do the spans of `xRead`, `xReadGroup`, and `xAutoClaim`.
+- The spans of `xAck` and `Caller->ack` link to the spans that received the entries.
+
+## 4.2. Metrics
+
+| Metric | Description |
+|---|---|
+| `event_total` | Stream entries finishing a stage: `published`, `received`, or `settled` |
+| `event_bytes_transferred_total` | Bytes of the names and values of the fields, without the trace context |
+| `event_internal_operation_duration_seconds` | Time taken by the calls the listener makes on its own: `poll`, `claim`, and `ack` |
+| `event_inprogress` | Entries read and not finished: `buffered` before the service is called, `inflight` until they are acknowledged |
+| `event_links_active` | Clients and listeners that are connected to the server |
+
+The key of the stream is the tag `destination.template`, so an application that has a stream for each user or session gets
+as many series. The metrics that the runtime records for the other operations do not have the key.
