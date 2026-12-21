@@ -57,7 +57,7 @@ final readonly & map<string[]> OBS_TAG_KEYS = {
 
 // Tags whose values are unbounded: spans only
 final readonly & string[] OBS_EVENT_SCOPED_TAGS = ["event.position", "event.created", "event.size", "event.batch_size",
-    "destination.name"];
+    "destination.name", "db.namespace"];
 
 function obsHasTags(map<string> actual, map<string> expected) returns boolean {
     foreach [string, string] [key, value] in expected.entries() {
@@ -537,4 +537,25 @@ function testTraceContextOfAnEntry() returns error? {
     StreamEntry[] entries = check redis->xRange(key);
     test:assertEquals(entries[0].fields, {"n": "1"});
     test:assertEquals(entries[0]?.traceContext, {"traceparent": OBS_TRACEPARENT});
+}
+
+@test:Config {
+    groups: ["standalone", OBS_GROUP, OBS_SPAN_GROUP]
+}
+function testServerOfOtherCommandSpans() returns error? {
+    Client observed = check new (connection = {host: "localhost", port: 6379, options: {database: 13}});
+    _ = check observed->set("obs-database-key", "value");
+    _ = check observed->get("obs-database-key");
+    _ = check observed->del(["obs-database-key"]);
+    check observed.close();
+    foreach string operation in ["set", "get", "del"] {
+        mockextension:Span[] spans = obsSpansOf("ballerinax/redis/Client:" + operation, {
+            "module": "redis",
+            "server.address": "localhost",
+            "server.port": "6379",
+            "db.namespace": "13"
+        });
+        test:assertEquals(spans.length(), 1, operation + " has no span with the server and the database");
+        test:assertFalse(spans[0].tags.toString().includes("obs-database-key"), "the key is on the span");
+    }
 }

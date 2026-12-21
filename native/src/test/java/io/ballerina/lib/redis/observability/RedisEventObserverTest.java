@@ -65,6 +65,8 @@ public class RedisEventObserverTest {
         RedisEventObserver observer = observer("redis://user:secret@Cache.Example.com:7000/2");
         Assert.assertEquals(observer.getServerAddress(), "cache.example.com");
         Assert.assertEquals(observer.getServerPort(), "7000");
+        Assert.assertEquals(observer.serverTags(),
+                Map.of("server.address", "cache.example.com", "server.port", "7000", "db.namespace", "2"));
         Assert.assertEquals(observer("redis://localhost").getServerPort(), "6379");
         Assert.assertEquals(observer(null).getServerAddress(), "none");
         Assert.assertEquals(observer(null).getServerPort(), "none");

@@ -54,6 +54,9 @@ public class RedisEventObserverContext extends ObserverContext {
     static final String TAG_OPERATION_TYPE = "operation.type";
     static final String TAG_EVENT_BACKFILL = "event.backfill";
 
+    // Index of the Redis database, recorded on spans only
+    static final String TAG_DATABASE = "db.namespace";
+
     // Event-scoped tags, recorded on spans only
     static final String TAG_EVENT_SIZE = "event.size";
     static final String TAG_EVENT_POSITION = "event.position";

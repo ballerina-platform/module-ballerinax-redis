@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Added a `redis:Listener` that reads Redis streams as a consumer of a group, and a `redis:Caller` to acknowledge the entries
 - Added distributed tracing for Redis streams: the trace context is propagated in the entries, handler spans continue or link to the producers, and acknowledgements link to the spans that received the entries. The trace context is stored as the `traceparent` and `tracestate` fields of an entry, and is returned in `StreamEntry.traceContext` instead of `StreamEntry.fields`
 - Added the `event_*` metrics for Redis streams, and the `module`, `protocol`, `type`, `destination.template`, and `host` tags on the metrics and spans of all the client operations
+- Added the `server.address`, `server.port`, and `db.namespace` (database index) tags to the spans of all the client operations
 
 ### Changed
 

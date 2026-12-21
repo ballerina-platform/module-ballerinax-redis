@@ -504,6 +504,8 @@ Tracing and metrics are recorded when they are enabled in the Ballerina runtime.
 - A call to `onStreamEntries` with one entry continues the trace of the producer. A call with several entries links to the
   trace of each producer, and so do the spans of `xRead`, `xReadGroup`, and `xAutoClaim`.
 - The spans of `xAck` and `Caller->ack` link to the spans that received the entries.
+- The spans of all the client operations have the server in `server.address` and `server.port`, and the index of the
+  database in `db.namespace`. They have the keys of streams, but not the keys of other operations, and never the values.
 
 ## 4.2. Metrics
 

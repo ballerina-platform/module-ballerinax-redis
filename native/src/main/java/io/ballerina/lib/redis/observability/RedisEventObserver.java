@@ -26,6 +26,7 @@ import io.ballerina.runtime.api.values.BError;
 import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.runtime.observability.ObserveUtils;
 import io.ballerina.runtime.observability.ObserverContext;
+import io.ballerina.runtime.observability.tracer.BSpan;
 import io.lettuce.core.RedisChannelHandler;
 import io.lettuce.core.RedisConnectionStateListener;
 import io.lettuce.core.RedisURI;
@@ -81,6 +82,7 @@ public class RedisEventObserver implements RedisConnectionStateListener {
     private final String type;
     private final String serverAddress;
     private final String serverPort;
+    private final String database;
 
     private LinkState linkState = LinkState.NEW;
     // A pooled or cluster client has several connections; its link is up while any of them is
@@ -97,6 +99,7 @@ public class RedisEventObserver implements RedisConnectionStateListener {
         boolean known = host != null && !host.isBlank();
         this.serverAddress = known ? normalize(host) : NONE;
         this.serverPort = known ? String.valueOf(server.getPort()) : NONE;
+        this.database = String.valueOf(server == null ? 0 : server.getDatabase());
     }
 
     /**
@@ -406,17 +409,29 @@ public class RedisEventObserver implements RedisConnectionStateListener {
 
     /**
      * Adds the standard identity tags to the client call that is running now. {@code destination} is a stream; it is
-     * {@code null} for every other command, because the keys of a cache are unbounded.
+     * {@code null} for every other command, because the keys of a cache are unbounded. The server and the database are
+     * added to the span only.
      */
     public void tagRuntimeCall(Environment env, String destination) {
         if (!enabled) {
             return;
         }
         try {
-            tagRuntimeContext(ObserveUtils.getObserverContextOfCurrentFrame(env), destination);
+            ObserverContext context = ObserveUtils.getObserverContextOfCurrentFrame(env);
+            tagRuntimeContext(context, destination);
+            BSpan span = context == null ? null : context.getSpan();
+            if (span != null) {
+                span.addTags(serverTags());
+            }
         } catch (Throwable t) {
             log.debug("Failed to tag a Redis call", t);
         }
+    }
+
+    Map<String, String> serverTags() {
+        return Map.of(RedisEventObserverContext.TAG_SERVER_ADDRESS, serverAddress,
+                RedisEventObserverContext.TAG_SERVER_PORT, serverPort,
+                RedisEventObserverContext.TAG_DATABASE, database);
     }
 
     private void countEvents(Source source, String stage, String outcome, String reason, String handlerName,
